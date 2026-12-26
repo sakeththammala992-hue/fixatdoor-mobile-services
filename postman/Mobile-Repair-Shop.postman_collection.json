@@ -1,0 +1,325 @@
+{
+  "info": {
+    "_postman_id": "8f3c2a10-4b5d-4e21-9c77-mobile-repair-shop",
+    "name": "Mobile Repair Shop Management System",
+    "description": "API tests for all three business rules: ACCESS (technician sees only own tickets), DATA (IMEI exactly 15 digits, unique), LIMIT (status forward only). Run requests top to bottom; tokens/ids are saved into collection variables by each request's Tests script. Start the server first: npm run dev",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "adminToken", "value": "" },
+    { "key": "tech1Token", "value": "" },
+    { "key": "tech2Token", "value": "" },
+    { "key": "tech1Id", "value": "" },
+    { "key": "tech2Id", "value": "" },
+    { "key": "deviceId", "value": "" },
+    { "key": "device2Id", "value": "" },
+    { "key": "ticketId", "value": "" },
+    { "key": "ticket2Id", "value": "" }
+  ],
+  "auth": { "type": "bearer", "bearer": [ { "key": "token", "value": "{{adminToken}}", "type": "string" } ] },
+  "item": [
+    {
+      "name": "1. Auth",
+      "item": [
+        {
+          "name": "1.1 Register Admin (TC-01 expect 201)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Shop Admin\",\n  \"email\": \"admin@shop.local\",\n  \"password\": \"admin123\",\n  \"role\": \"admin\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/auth/register", "host": [ "{{baseUrl}}" ], "path": [ "api", "auth", "register" ] }
+          },
+          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('201 created, token saved, no password exposed', function () {",
+            "  pm.response.to.have.status(201);",
+            "  var j = pm.response.json();",
+            "  pm.expect(j.data.user.password).to.equal(undefined);",
+            "  pm.collectionVariables.set('adminToken', j.data.token);",
+            "});"
+          ] } } ]
+        },
+        {
+          "name": "1.2 Register Duplicate Email (TC-02 expect 409)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Shop Admin Again\",\n  \"email\": \"admin@shop.local\",\n  \"password\": \"admin123\",\n  \"role\": \"admin\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/auth/register", "host": [ "{{baseUrl}}" ], "path": [ "api", "auth", "register" ] }
+          }
+        },
+        {
+          "name": "1.3 Register Technician 1 (expect 201)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Tech One\",\n  \"email\": \"tech1@shop.local\",\n  \"password\": \"tech1234\",\n  \"role\": \"technician\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/auth/register", "host": [ "{{baseUrl}}" ], "path": [ "api", "auth", "register" ] }
+          },
+          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "var j = pm.response.json();",
+            "pm.collectionVariables.set('tech1Token', j.data.token);",
+            "pm.collectionVariables.set('tech1Id', j.data.user.id);"
+          ] } } ]
+        },
+        {
+          "name": "1.4 Register Technician 2 (expect 201)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Tech Two\",\n  \"email\": \"tech2@shop.local\",\n  \"password\": \"tech1234\",\n  \"role\": \"technician\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/auth/register", "host": [ "{{baseUrl}}" ], "path": [ "api", "auth", "register" ] }
+          },
+          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "var j = pm.response.json();",
+            "pm.collectionVariables.set('tech2Token', j.data.token);",
+            "pm.collectionVariables.set('tech2Id', j.data.user.id);"
+          ] } } ]
+        },
+        {
+          "name": "1.5 Login Success (TC-03 expect 200)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"tech1@shop.local\",\n  \"password\": \"tech1234\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/auth/login", "host": [ "{{baseUrl}}" ], "path": [ "api", "auth", "login" ] }
+          }
+        },
+        {
+          "name": "1.6 Login Wrong Password (TC-04 expect 401)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"tech1@shop.local\",\n  \"password\": \"wrong-password\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/auth/login", "host": [ "{{baseUrl}}" ], "path": [ "api", "auth", "login" ] }
+          }
+        },
+        {
+          "name": "1.7 No Token Access (TC-05 expect 401) - set auth to No Auth",
+          "request": {
+            "method": "GET",
+            "auth": { "type": "noauth" },
+            "url": { "raw": "{{baseUrl}}/api/tickets", "host": [ "{{baseUrl}}" ], "path": [ "api", "tickets" ] }
+          }
+        },
+        {
+          "name": "1.8 Get My Profile /api/auth/me (expect 200)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/auth/me", "host": [ "{{baseUrl}}" ], "path": [ "api", "auth", "me" ] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Devices (DATA RULE - IMEI)",
+      "item": [
+        {
+          "name": "2.1 Create Device Valid IMEI (TC-08 expect 201)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\n  \"customerName\": \"Asha Verma\",\n  \"phoneNumber\": \"9876543210\",\n  \"brand\": \"Samsung\",\n  \"model\": \"Galaxy M34\",\n  \"imei\": \"356789123456789\",\n  \"problem\": \"Cracked screen\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/devices", "host": [ "{{baseUrl}}" ], "path": [ "api", "devices" ] }
+          },
+          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('201 created; deviceId saved', function () {",
+            "  pm.response.to.have.status(201);",
+            "  pm.collectionVariables.set('deviceId', pm.response.json().data.device._id);",
+            "});"
+          ] } } ]
+        },
+        {
+          "name": "2.2 Create Device Invalid IMEI Length (TC-09 expect 400)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\n  \"customerName\": \"Bad Imei\",\n  \"phoneNumber\": \"9000000000\",\n  \"brand\": \"Nokia\",\n  \"model\": \"X\",\n  \"imei\": \"12345\",\n  \"problem\": \"No power\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/devices", "host": [ "{{baseUrl}}" ], "path": [ "api", "devices" ] }
+          }
+        },
+        {
+          "name": "2.3 Create Device Duplicate IMEI (TC-10 expect 409)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\n  \"customerName\": \"Duplicate\",\n  \"phoneNumber\": \"9000000001\",\n  \"brand\": \"Samsung\",\n  \"model\": \"Galaxy M34\",\n  \"imei\": \"356789123456789\",\n  \"problem\": \"Battery issue\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/devices", "host": [ "{{baseUrl}}" ], "path": [ "api", "devices" ] }
+          }
+        },
+        {
+          "name": "2.4 Create Second Device (for Tech 2 ticket, expect 201)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\n  \"customerName\": \"Ravi Kumar\",\n  \"phoneNumber\": \"9123456780\",\n  \"brand\": \"Xiaomi\",\n  \"model\": \"Redmi Note 13\",\n  \"imei\": \"490154203237518\",\n  \"problem\": \"Phone not charging\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/devices", "host": [ "{{baseUrl}}" ], "path": [ "api", "devices" ] }
+          },
+          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.collectionVariables.set('device2Id', pm.response.json().data.device._id);"
+          ] } } ]
+        },
+        {
+          "name": "2.5 List Devices (TC-15 expect 200)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/devices", "host": [ "{{baseUrl}}" ], "path": [ "api", "devices" ] }
+          }
+        },
+        {
+          "name": "2.6 Get Device By Id (expect 200)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/devices/{{deviceId}}", "host": [ "{{baseUrl}}" ], "path": [ "api", "devices", "{{deviceId}}" ] }
+          }
+        },
+        {
+          "name": "2.7 Update Device (TC-15 expect 200)",
+          "request": {
+            "method": "PUT",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\n  \"problem\": \"Cracked screen and battery swelling\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/devices/{{deviceId}}", "host": [ "{{baseUrl}}" ], "path": [ "api", "devices", "{{deviceId}}" ] }
+          }
+        },
+        {
+          "name": "2.8 Delete Device With Tickets (expect 409)",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/api/devices/{{deviceId}}", "host": [ "{{baseUrl}}" ], "path": [ "api", "devices", "{{deviceId}}" ] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Tickets (ACCESS + LIMIT RULES)",
+      "item": [
+        {
+          "name": "3.1 Create Ticket For Tech 1 (TC-11 expect 201, Received)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\n  \"device\": \"{{deviceId}}\",\n  \"assignedTechnician\": \"{{tech1Id}}\",\n  \"repairDescription\": \"Replace cracked screen\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/tickets", "host": [ "{{baseUrl}}" ], "path": [ "api", "tickets" ] }
+          },
+          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('201, status Received; ticketId saved', function () {",
+            "  pm.response.to.have.status(201);",
+            "  var t = pm.response.json().data.ticket;",
+            "  pm.expect(t.status).to.equal('Received');",
+            "  pm.collectionVariables.set('ticketId', t._id);",
+            "});"
+          ] } } ]
+        },
+        {
+          "name": "3.2 Create Ticket For Tech 2 (expect 201)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\n  \"device\": \"{{device2Id}}\",\n  \"assignedTechnician\": \"{{tech2Id}}\",\n  \"repairDescription\": \"Check charging port\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/tickets", "host": [ "{{baseUrl}}" ], "path": [ "api", "tickets" ] }
+          },
+          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.collectionVariables.set('ticket2Id', pm.response.json().data.ticket._id);"
+          ] } } ]
+        },
+        {
+          "name": "3.3 Tech1 Lists Tickets - Own Only (TC-06 expect 200, only own) - override bearer to tech1Token",
+          "request": {
+            "method": "GET",
+            "auth": { "type": "bearer", "bearer": [ { "key": "token", "value": "{{tech1Token}}", "type": "string" } ] },
+            "url": { "raw": "{{baseUrl}}/api/tickets", "host": [ "{{baseUrl}}" ], "path": [ "api", "tickets" ] }
+          },
+          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('every listed ticket belongs to tech1', function () {",
+            "  pm.response.to.have.status(200);",
+            "  var tickets = pm.response.json().data.tickets;",
+            "  pm.expect(tickets.length).to.be.above(0);",
+            "  tickets.forEach(function (t) { pm.expect(String(t.assignedTechnician._id)).to.equal(pm.collectionVariables.get('tech1Id')); });",
+            "});"
+          ] } } ]
+        },
+        {
+          "name": "3.4 Tech1 Gets Tech2 Ticket By Id (TC-07 expect 403)",
+          "request": {
+            "method": "GET",
+            "auth": { "type": "bearer", "bearer": [ { "key": "token", "value": "{{tech1Token}}", "type": "string" } ] },
+            "url": { "raw": "{{baseUrl}}/api/tickets/{{ticket2Id}}", "host": [ "{{baseUrl}}" ], "path": [ "api", "tickets", "{{ticket2Id}}" ] }
+          }
+        },
+        {
+          "name": "3.5 Forward Status Received->Diagnosing (TC-12 expect 200) - as Tech1",
+          "request": {
+            "method": "PATCH",
+            "auth": { "type": "bearer", "bearer": [ { "key": "token", "value": "{{tech1Token}}", "type": "string" } ] },
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"Diagnosing\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/tickets/{{ticketId}}/status", "host": [ "{{baseUrl}}" ], "path": [ "api", "tickets", "{{ticketId}}", "status" ] }
+          }
+        },
+        {
+          "name": "3.6 Backward Status Diagnosing->Received (TC-13 expect 400) - as Tech1",
+          "request": {
+            "method": "PATCH",
+            "auth": { "type": "bearer", "bearer": [ { "key": "token", "value": "{{tech1Token}}", "type": "string" } ] },
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"Received\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/tickets/{{ticketId}}/status", "host": [ "{{baseUrl}}" ], "path": [ "api", "tickets", "{{ticketId}}", "status" ] }
+          }
+        },
+        {
+          "name": "3.7 Forward To Completed (expect 200) - as Tech1",
+          "request": {
+            "method": "PATCH",
+            "auth": { "type": "bearer", "bearer": [ { "key": "token", "value": "{{tech1Token}}", "type": "string" } ] },
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"Completed\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/tickets/{{ticketId}}/status", "host": [ "{{baseUrl}}" ], "path": [ "api", "tickets", "{{ticketId}}", "status" ] }
+          }
+        },
+        {
+          "name": "3.8 Completed->Repairing Backward (TC-14 expect 400) - as Tech1",
+          "request": {
+            "method": "PATCH",
+            "auth": { "type": "bearer", "bearer": [ { "key": "token", "value": "{{tech1Token}}", "type": "string" } ] },
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"Repairing\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/tickets/{{ticketId}}/status", "host": [ "{{baseUrl}}" ], "path": [ "api", "tickets", "{{ticketId}}", "status" ] }
+          }
+        },
+        {
+          "name": "3.9 Update Ticket Details PUT (TC-15 expect 200) - as Tech2 on ticket2",
+          "request": {
+            "method": "PUT",
+            "auth": { "type": "bearer", "bearer": [ { "key": "token", "value": "{{tech2Token}}", "type": "string" } ] },
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\n  \"repairDescription\": \"Charging port damaged, replacement quoted\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/tickets/{{ticket2Id}}", "host": [ "{{baseUrl}}" ], "path": [ "api", "tickets", "{{ticket2Id}}" ] }
+          }
+        },
+        {
+          "name": "3.10 Admin Lists All Tickets (expect 200, both tickets)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/tickets", "host": [ "{{baseUrl}}" ], "path": [ "api", "tickets" ] }
+          }
+        },
+        {
+          "name": "3.11 Technician Delete Ticket Forbidden (expect 403) - as Tech1",
+          "request": {
+            "method": "DELETE",
+            "auth": { "type": "bearer", "bearer": [ { "key": "token", "value": "{{tech1Token}}", "type": "string" } ] },
+            "url": { "raw": "{{baseUrl}}/api/tickets/{{ticketId}}", "host": [ "{{baseUrl}}" ], "path": [ "api", "tickets", "{{ticketId}}" ] }
+          }
+        },
+        {
+          "name": "3.12 Admin Delete Ticket (TC-15 expect 200)",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/api/tickets/{{ticketId}}", "host": [ "{{baseUrl}}" ], "path": [ "api", "tickets", "{{ticketId}}" ] }
+          }
+        }
+      ]
+    }
+  ]
+}
